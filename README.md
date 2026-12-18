@@ -12,7 +12,7 @@
 
 ## Sắp ra mắt.
 
-Aiorila là dự án launcher dành cho hệ sinh thái OverField-LH,
+LHLauncher là dự án launcher dành cho hệ sinh thái OverField-LH,
 hướng đến một trải nghiệm khởi chạy thuận tiện hơn.
 
 Dự án hiện **chưa sẵn sàng phát hành**.
@@ -24,7 +24,7 @@ Dự án hiện **chưa sẵn sàng phát hành**.
 ---
 
 > [!IMPORTANT]
-> Repository này được mở trước để giới thiệu dự án. Hiện chưa có bản phát hành, bộ cài hoặc hướng dẫn sử dụng launcher. Ngày phát hành chưa được công bố.
+> Repository này được mở trước để giới thiệu dự án. Hiện chưa có bản phát hành, bộ cài hoặc hướng dẫn sử dụng launcher. Ngày phát hành nằm trong khoảng *19->25 (muộn nhất 25)*.
 
 ### Hệ sinh thái OverField-LH
 
