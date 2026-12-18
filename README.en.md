@@ -12,7 +12,7 @@
 
 ## Coming soon.
 
-Aiorila is a launcher project for the OverField-LH ecosystem,
+LHLauncher is a launcher project for the OverField-LH ecosystem,
 intended to make the launching experience more convenient.
 
 The project is **not ready for release yet**.
