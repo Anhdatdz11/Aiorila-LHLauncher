@@ -17,7 +17,7 @@ intended to make the launching experience more convenient.
 
 The project is **not ready for release yet**.
 
-[**Explore OverField-LH-Core →**](https://github.com/Anhdatdz11/OverField-LH-Core)
+[**Explore OverField-LH →**](https://github.com/Anhdatdz11/OverField-LH)
 
 </div>
 
@@ -30,7 +30,7 @@ The project is **not ready for release yet**.
 
 | Project | Role | Status |
 | :--- | :--- | :--- |
-| [**OverField-LH-Core**](https://github.com/Anhdatdz11/OverField-LH-Core) | Independent Rust server runtime for OverField preservation | Beta |
+| [**OverField-LH**](https://github.com/Anhdatdz11/OverField-LH) | Independent Rust server runtime for OverField preservation | Beta |
 | **Aiorila-LHLauncher** | Companion launcher project | Coming Soon |
 
 Follow this repository for updates when Aiorila is ready.
