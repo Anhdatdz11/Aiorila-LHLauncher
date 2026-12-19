@@ -17,7 +17,7 @@ hướng đến một trải nghiệm khởi chạy thuận tiện hơn.
 
 Dự án hiện **chưa sẵn sàng phát hành**.
 
-[**Khám phá OverField-LH-Core →**](https://github.com/Anhdatdz11/OverField-LH-Core)
+[**Khám phá OverField-LH →**](https://github.com/Anhdatdz11/OverField-LH)
 
 </div>
 
@@ -30,7 +30,7 @@ Dự án hiện **chưa sẵn sàng phát hành**.
 
 | Dự án | Vai trò | Trạng thái |
 | :--- | :--- | :--- |
-| [**OverField-LH-Core**](https://github.com/Anhdatdz11/OverField-LH-Core) | Runtime máy chủ Rust độc lập phục vụ bảo tồn OverField | Beta |
+| [**OverField-LH**](https://github.com/Anhdatdz11/OverField-LH) | Runtime máy chủ Rust độc lập phục vụ bảo tồn OverField | Beta |
 | **Aiorila-LHLauncher** | Dự án trình khởi chạy đồng hành | Coming Soon |
 
 Hãy theo dõi repository này để đón nhận thông tin khi Aiorila sẵn sàng.
