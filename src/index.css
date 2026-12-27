@@ -1,0 +1,128 @@
+@import "./motion.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 6% 9%;
+    --foreground: 0 0% 98%;
+    --card: 240 5% 13%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 6% 12%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 54 100% 48%;
+    --primary-foreground: 240 8% 8%;
+    --secondary: 240 5% 18%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 240 5% 17%;
+    --muted-foreground: 240 5% 64%;
+    --accent: 240 5% 21%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 5% 22%;
+    --input: 240 5% 22%;
+    --ring: 54 100% 48%;
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    user-select: none;
+  }
+}
+
+/* Browser controls that do not match the launcher. */
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+textarea::-webkit-resizer {
+  display: none;
+}
+
+.glass-panel {
+  background: rgba(22, 22, 25, 0.84);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+}
+
+.glass-pill {
+  background: rgba(22, 22, 25, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+@keyframes lh-core-heal-sweep {
+  0% {
+    fill: #ef4444;
+  }
+  50% {
+    fill: #eab308;
+  }
+  100% {
+    fill: #23ab74;
+  }
+}
+
+@keyframes lh-core-ribbon-sweep {
+  0% {
+    fill: #fecaca;
+  }
+  50% {
+    fill: #fde047;
+  }
+  100% {
+    fill: #8cd8b0;
+  }
+}
+
+.lh-core-sphere-sweep {
+  animation: lh-core-heal-sweep 2.2s ease-in-out infinite alternate;
+}
+
+.lh-core-ribbon-sweep {
+  animation: lh-core-ribbon-sweep 2.2s ease-in-out infinite alternate;
+}

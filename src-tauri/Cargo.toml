@@ -1,0 +1,51 @@
+[package]
+name = "aiorila-lhlauncher"
+version = "1.2.0"
+description = "Aiorila-LHLauncher — Game-First Launcher for OverField Preservation"
+authors = ["OverField Preservation"]
+edition = "2021"
+
+[lib]
+name = "aiorila_lhlauncher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "AiorilaLH"
+path = "src/main.rs"
+
+[features]
+default = []
+dev-bypass = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+lh-tuf-core = { path = "../crates/lh-tuf-core" }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
+thiserror = "2"
+base64 = "0.22"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+bytes = "1"
+futures-core = "0.3"
+regex = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+# Same versions as Tauri uses, for webview settings that Tauri does not offer.
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[dev-dependencies]
+tempfile = "3"

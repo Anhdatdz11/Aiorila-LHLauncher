@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "channel": "stable",
+  "version": "1.1.1",
+  "published_at": "2026-12-26T09:02:11Z",
+  "release_notes": "Aiorila-LHLauncher 1.1.1 Beta Test",
+  "changelog": {
+    "vi": [
+      "Hỏi bạn trước khi tải công cụ tìm kiếm Everything, và chỉ chạy tệp đúng mã SHA-256 của hãng",
+      "Thả ảnh vào bất kỳ đâu trong cửa sổ launcher để gửi kèm phản hồi",
+      "Chế độ tiết kiệm RAM trong Cài đặt",
+      "Chọn tệp Backend khác trên máy, và quay về bản đã cài bất cứ lúc nào",
+      "Gần như ngừng dùng CPU khi thu nhỏ, hiệu ứng nền tốn ít CPU hơn",
+      "Biểu mẫu phản hồi mới: bạn tự chọn loại phản hồi, có thêm mục cho câu hỏi",
+      "Gửi được nhiều phản hồi liên tiếp"
+    ],
+    "en": [
+      "Asks before downloading the Everything search tool, and only runs files that match the maker's SHA-256",
+      "Drop an image anywhere on the launcher window to attach it to your feedback",
+      "Memory-saving mode in the settings",
+      "Choose another Backend file on your PC, and go back to the installed one at any time",
+      "Uses almost no CPU while minimised, and background effects cost less",
+      "New feedback form: you choose the type yourself, and there is one for questions",
+      "You can send several reports in a row"
+    ]
+  },
+  "base_url": "https://launcher.aiorila.xyz/releases/1.1.1",
+  "fallback_base_urls": [],
+  "files": [
+    {
+      "path": "AiorilaLH.exe",
+      "remote_path": "AiorilaLH.exe",
+      "size": 21774336,
+      "sha256": "7ce7b68a2c5495297014fc8268cf3e6e243f80962ed2d941512a755af2c7d63a",
+      "component": "client",
+      "url": null
+    },
+    {
+      "path": "1.1.1/Updater.exe",
+      "remote_path": "Updater.exe",
+      "size": 654336,
+      "sha256": "90ebe814f07d17c0c5f5ff232ec553342750d54b9dbbd697f374c30d973d4730",
+      "component": "client",
+      "url": null
+    },
+    {
+      "path": "1.1.1/Uninstaller.exe",
+      "remote_path": "Uninstaller.exe",
+      "size": 3891200,
+      "sha256": "e2277fbbe36efce40fc9696128d87bfa2563b2e89b543b338835b47c19987f70",
+      "component": "client",
+      "url": null
+    },
+    {
+      "path": "THIRD-PARTY-NOTICES.txt",
+      "remote_path": "THIRD-PARTY-NOTICES.txt",
+      "size": 692655,
+      "sha256": "03c7978e01451e1d93dd864ad3f58449962281aba6a5e5f397aa1059281e0d53",
+      "component": "client",
+      "url": null
+    }
+  ]
+}

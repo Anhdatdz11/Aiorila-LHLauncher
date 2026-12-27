@@ -1,0 +1,19 @@
+[package]
+name = "lh-tuf-core"
+version = "1.2.0"
+edition = "2021"
+description = "Shared TUF-style Ed25519 verification, path validation, and transactional swap library for Aiorila-LHLauncher"
+
+[dependencies]
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+winreg = "0.56"
+
+[dev-dependencies]
+tempfile = "3"

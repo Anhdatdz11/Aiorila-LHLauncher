@@ -1,0 +1,15 @@
+[package]
+name = "lh-signer"
+version = "1.2.0"
+edition = "2021"
+description = "Offline Ed25519 keygen and manifest signing tool for Aiorila-LHLauncher"
+
+[[bin]]
+name = "lh-signer"
+path = "src/main.rs"
+
+[dependencies]
+lh-tuf-core = { path = "../../crates/lh-tuf-core" }
+ed25519-dalek = "2"
+hex = "0.4"
+base64 = "0.22"

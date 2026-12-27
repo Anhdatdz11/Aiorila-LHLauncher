@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+dist-installer/
+dist-uninstaller/
+dist-release/
+dist-source/
+dist-ssr/
+*.local
+
+# Tauri / Rust build artifacts
+target/
+src-tauri/target/
+gen/
+src-tauri/resources/
+
+# Signing private keys (NEVER commit)
+*.key
+*.pem
+*.priv
+*.p8
+*.secret
+signing-keys/
+overfield-signing.key
+
+.env
+.env.*
+
+# Player data
+*.sqlite3
+*.sqlite3-*
+
+# Large raw asset dump (never bundle directly)
+Asset/
+
+# Private feedback service (Cloudflare Worker and GitHub workflow), kept out of the public source
+workers/
+feedback-repo-template/
+.wrangler/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.claude/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,561 @@
+/*
+ * Aiorila-LHLauncher motion system (shared by the launcher and the web installer).
+ *
+ * Rules that keep it smooth:
+ *  1. Only `transform`, `translate`, `scale`, `rotate` and `opacity` are animated, so frames are
+ *     produced by the compositor without main-thread style, layout or paint work.
+ *  2. Entrances use `backwards` fill and no `to` keyframe. Once finished they stop overriding the
+ *     element, so hover/active transforms and utility classes such as `-translate-y-1/2` still work.
+ *  3. Endless animations live behind `.m-ambient` and pause when nobody is looking at them
+ *     (see `useAmbientMotion`).
+ */
+
+:root {
+  --e-snap: cubic-bezier(0.2, 0.9, 0.25, 1.04);
+  --e-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --e-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --e-exit: cubic-bezier(0.4, 0, 0.9, 0.6);
+}
+
+/* Sampled spring curves (mass 1): snap k520/c36, pop k420/c22, soft k190/c23. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --e-snap: linear(0, 0.035, 0.119, 0.23, 0.351, 0.47, 0.58, 0.678, 0.761, 0.829, 0.884, 0.927, 0.958, 0.981, 0.997, 1.008, 1.014, 1.017, 1.018, 1.017, 1.016, 1.014, 1.011, 1.009, 1.007, 1.006, 1.004, 1.003, 1);
+    --e-pop: linear(0, 0.077, 0.257, 0.477, 0.691, 0.871, 1.004, 1.087, 1.127, 1.135, 1.12, 1.094, 1.064, 1.036, 1.013, 0.996, 0.986, 0.982, 0.982, 0.984, 0.988, 0.992, 0.996, 0.999, 1.001, 1.002, 1.002, 1.002, 1);
+    --e-soft: linear(0, 0.036, 0.121, 0.232, 0.35, 0.466, 0.573, 0.667, 0.747, 0.813, 0.866, 0.908, 0.94, 0.963, 0.98, 0.992, 1, 1.005, 1.007, 1.008, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1.003, 1);
+  }
+}
+
+/* ---------- Entrances ---------- */
+
+@keyframes m-enter {
+  from {
+    opacity: 0;
+    translate: var(--m-x, 0px) var(--m-y, 16px);
+    scale: var(--m-s, 0.97);
+    rotate: var(--m-r, 0deg);
+  }
+}
+
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes m-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.m-enter {
+  animation: m-enter 620ms var(--e-soft) var(--m-d, 0ms) backwards;
+}
+
+.m-enter-pop {
+  --m-s: 0.6;
+  --m-y: 0px;
+  animation: m-enter 560ms var(--e-pop) var(--m-d, 0ms) backwards;
+}
+
+.m-fade {
+  animation: m-fade 320ms ease-out var(--m-d, 0ms) backwards;
+}
+
+/* Children arrive one after another. `--m-base` offsets the whole group. */
+.m-stagger > * {
+  animation: m-enter 560ms var(--e-soft) calc(var(--m-base, 0ms) + var(--m-i, 8) * var(--m-step, 45ms)) backwards;
+}
+.m-stagger > :nth-child(1) { --m-i: 0; }
+.m-stagger > :nth-child(2) { --m-i: 1; }
+.m-stagger > :nth-child(3) { --m-i: 2; }
+.m-stagger > :nth-child(4) { --m-i: 3; }
+.m-stagger > :nth-child(5) { --m-i: 4; }
+.m-stagger > :nth-child(6) { --m-i: 5; }
+.m-stagger > :nth-child(7) { --m-i: 6; }
+.m-stagger > :nth-child(8) { --m-i: 7; }
+
+/* Keyed content swap (labels, icons, tab bodies). */
+@keyframes m-swap {
+  from {
+    opacity: 0;
+    translate: var(--m-x, 0px) var(--m-y, 60%);
+    scale: 0.94;
+  }
+}
+.m-swap {
+  animation: m-swap 420ms var(--e-snap) backwards;
+}
+
+@keyframes m-icon-swap {
+  from {
+    opacity: 0;
+    scale: 0.3;
+    rotate: -90deg;
+  }
+}
+.m-icon-swap {
+  animation: m-icon-swap 480ms var(--e-pop) backwards;
+}
+
+@keyframes m-shake {
+  0% { translate: 0; opacity: 0; }
+  15% { translate: -7px; opacity: 1; }
+  35% { translate: 6px; }
+  55% { translate: -4px; }
+  75% { translate: 2px; }
+  100% { translate: 0; }
+}
+.m-shake {
+  animation: m-shake 460ms ease-out backwards;
+}
+
+/* ---------- Overlays: backdrop, modal panel, drawer ---------- */
+
+@keyframes m-panel-in {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(0, 34px, 0) rotateX(-9deg) scale(0.93);
+  }
+}
+@keyframes m-panel-out {
+  to {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(0, 16px, 0) rotateX(4deg) scale(0.965);
+  }
+}
+@keyframes m-drawer-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+@keyframes m-drawer-out {
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.m-backdrop {
+  animation: m-fade 220ms ease-out backwards;
+}
+.m-panel {
+  transform-origin: 50% 100%;
+  animation: m-panel-in 560ms var(--e-soft) backwards;
+}
+.m-drawer {
+  animation: m-drawer-in 520ms var(--e-soft) backwards;
+}
+.m-backdrop[data-closing="true"] {
+  pointer-events: none;
+  animation: m-fade-out 200ms ease-in forwards;
+}
+.m-backdrop[data-closing="true"] > .m-panel {
+  animation: m-panel-out 200ms var(--e-exit) forwards;
+}
+.m-backdrop[data-closing="true"] > .m-drawer {
+  animation: m-drawer-out 220ms var(--e-exit) forwards;
+}
+
+/* Radix dialog: centred by `transform`, so its keyframes carry the -50% offsets. */
+@keyframes m-dialog-in {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate(-50%, calc(-50% + 30px)) rotateX(-9deg) scale(0.93);
+  }
+  to {
+    transform: perspective(1400px) translate(-50%, -50%) rotateX(0deg) scale(1);
+  }
+}
+@keyframes m-dialog-out {
+  from {
+    transform: perspective(1400px) translate(-50%, -50%) rotateX(0deg) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: perspective(1400px) translate(-50%, calc(-50% + 14px)) rotateX(4deg) scale(0.965);
+  }
+}
+.m-dialog[data-state="open"] {
+  animation: m-dialog-in 540ms var(--e-soft) backwards;
+}
+.m-dialog[data-state="closed"] {
+  animation: m-dialog-out 190ms var(--e-exit) forwards;
+}
+.m-overlay[data-state="open"] {
+  animation: m-fade 220ms ease-out backwards;
+}
+.m-overlay[data-state="closed"] {
+  animation: m-fade-out 190ms ease-in forwards;
+}
+
+/* The stage steps back while an overlay is in front of it. */
+.m-stage {
+  transition: transform 560ms var(--e-soft);
+}
+.m-stage[data-recede="true"] {
+  transform: scale(0.972);
+}
+
+/* ---------- Popper surfaces (menu, select, tooltip, popover) ---------- */
+
+@keyframes m-popper-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--m-px, 0px), var(--m-py, 0px), 0) scale(var(--m-ps, 0.86));
+  }
+}
+@keyframes m-popper-out {
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--m-px, 0px) * 0.6), calc(var(--m-py, 0px) * 0.6), 0) scale(0.95);
+  }
+}
+.m-popper[data-side="top"] { --m-py: 12px; }
+.m-popper[data-side="bottom"] { --m-py: -12px; }
+.m-popper[data-side="left"] { --m-px: 12px; }
+.m-popper[data-side="right"] { --m-px: -12px; }
+.m-popper {
+  animation: m-popper-in 420ms var(--e-snap) backwards;
+}
+.m-popper[data-state="closed"] {
+  animation: m-popper-out 140ms ease-in forwards;
+}
+
+@keyframes m-menu-item {
+  from {
+    opacity: 0;
+    translate: 14px 0;
+  }
+}
+.m-menu-items > * {
+  animation: m-menu-item 380ms var(--e-snap) calc(40ms + var(--m-i, 8) * 26ms) backwards;
+}
+.m-menu-items > :nth-child(1) { --m-i: 0; }
+.m-menu-items > :nth-child(2) { --m-i: 1; }
+.m-menu-items > :nth-child(3) { --m-i: 2; }
+.m-menu-items > :nth-child(4) { --m-i: 3; }
+.m-menu-items > :nth-child(5) { --m-i: 4; }
+.m-menu-items > :nth-child(6) { --m-i: 5; }
+.m-menu-items > :nth-child(7) { --m-i: 6; }
+.m-menu-items > :nth-child(8) { --m-i: 7; }
+
+/* ---------- Press / hover physics ---------- */
+
+/* Colours ease, geometry springs. Release uses the bouncier curve, press is near-instant. */
+.m-press {
+  transition:
+    scale 460ms var(--e-pop),
+    translate 420ms var(--e-snap),
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    color 180ms ease-out,
+    opacity 180ms ease-out,
+    box-shadow 220ms ease-out;
+}
+.m-press:not(:disabled):active {
+  scale: var(--m-press, 0.94);
+  transition-duration: 90ms, 90ms, 120ms, 120ms, 120ms, 120ms, 120ms;
+  transition-timing-function: ease-out;
+}
+@media (hover: hover) {
+  .m-lift:not(:disabled):hover:not(:active) {
+    translate: 0 var(--m-lift, -2px);
+  }
+  .m-grow:not(:disabled):hover:not(:active) {
+    scale: var(--m-grow, 1.08);
+  }
+  .m-nudge:not(:disabled):hover:not(:active) {
+    translate: var(--m-nudge, 4px) 0;
+  }
+}
+
+/* Icon micro-motion, driven by the closest `.group` ancestor. */
+.m-icon {
+  transition: translate 480ms var(--e-pop), rotate 620ms var(--e-pop), scale 480ms var(--e-pop);
+}
+@media (hover: hover) {
+  .group:not(:disabled):hover .m-icon-spin { rotate: 90deg; }
+  .group:not(:disabled):hover .m-icon-tilt { rotate: -14deg; scale: 1.12; }
+  .group:not(:disabled):hover .m-icon-pop { scale: 1.2; }
+  .group:not(:disabled):hover .m-icon-rise { translate: 0 -2px; }
+  .group:not(:disabled):hover .m-icon-drop { translate: 0 3px; }
+  .group:not(:disabled):hover .m-icon-go { translate: 3px 0; }
+}
+
+.m-zoom {
+  transition: scale 900ms var(--e-soft);
+}
+@media (hover: hover) {
+  .group:hover .m-zoom { scale: 1.07; }
+}
+
+.m-card {
+  transition: translate 460ms var(--e-snap), border-color 220ms ease-out, background-color 220ms ease-out;
+}
+@media (hover: hover) {
+  .m-card:hover {
+    translate: 0 -2px;
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.m-field {
+  transition: border-color 180ms ease-out, box-shadow 260ms ease-out, background-color 180ms ease-out;
+}
+
+/* ---------- Sliding indicators ---------- */
+
+.m-ind {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.m-ind[data-ready="true"] {
+  transition: transform 480ms var(--e-snap), opacity 200ms ease-out;
+}
+
+/* ---------- Switch and checkbox ---------- */
+
+.m-switch-thumb {
+  transition: transform 460ms var(--e-pop), scale 260ms var(--e-snap), background-color 180ms ease-out;
+  transform-origin: 50% 50%;
+}
+.m-switch:not(:disabled):active .m-switch-thumb {
+  scale: 1.22 0.86;
+}
+.m-check {
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, scale 460ms var(--e-pop);
+}
+.m-check:not(:disabled):active {
+  scale: 0.82;
+}
+@keyframes m-tick {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+.m-tick path,
+.m-tick polyline {
+  stroke-dasharray: 24;
+  animation: m-tick 300ms ease-out 40ms backwards;
+}
+
+/* ---------- Progress ---------- */
+
+.m-progress-fill {
+  transition: transform 420ms cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+@keyframes m-progress-sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(350%); }
+}
+.m-progress-sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: m-progress-sheen 1.7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Digit columns: 0-9 stacked vertically, moved by whole digits. */
+.m-digit {
+  display: inline-block;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  vertical-align: -0.12em;
+}
+.m-digit > span {
+  display: block;
+  transition: transform 520ms var(--e-snap);
+}
+.m-digit > span > span {
+  display: block;
+  height: 1em;
+}
+
+/* ---------- Collapse (exit of stacked items, disclosure panels) ---------- */
+
+.m-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 300ms var(--e-soft);
+}
+.m-collapse[data-open="false"] {
+  grid-template-rows: 0fr;
+}
+.m-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---------- Toasts ---------- */
+
+@keyframes m-toast-in {
+  from {
+    opacity: 0;
+    translate: 110% 0;
+    scale: 0.9;
+  }
+}
+@keyframes m-toast-out {
+  to {
+    opacity: 0;
+    translate: 60% 0;
+    scale: 0.94;
+  }
+}
+@keyframes m-toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+.m-toast {
+  animation: m-toast-in 560ms var(--e-snap) backwards;
+}
+.m-toast[data-closing="true"] {
+  pointer-events: none;
+  animation: m-toast-out 220ms var(--e-exit) forwards;
+}
+.m-toast-timer {
+  transform-origin: 0 50%;
+  animation: m-toast-timer var(--m-life, 4200ms) linear forwards;
+}
+
+@keyframes m-banner-out {
+  to {
+    opacity: 0;
+    translate: 0 -24px;
+    scale: 0.95;
+  }
+}
+.m-leave[data-closing="true"] {
+  pointer-events: none;
+  animation: m-banner-out 200ms var(--e-exit) forwards;
+}
+
+/* ---------- Ambient (endless) motion ---------- */
+
+/* Always paused here: useAmbientMotion moves them on in steps. A running animation is drawn at the
+   full rate of the screen, which costs about three times as much for motion this slow. `:root` is needed:
+   the `animation` shorthands below would otherwise switch them back to running. */
+:root .m-ambient {
+  animation-play-state: paused;
+}
+
+@keyframes m-breathe {
+  0%, 100% { opacity: var(--m-lo, 0.35); transform: scale(0.96); }
+  50% { opacity: var(--m-hi, 0.8); transform: scale(1.05); }
+}
+.m-breathe {
+  animation: m-breathe var(--m-t, 3.2s) ease-in-out infinite;
+}
+
+@keyframes m-ping {
+  from { transform: scale(0.75); opacity: 0.9; }
+  to { transform: scale(1.7); opacity: 0; }
+}
+.m-ping {
+  opacity: 0;
+  animation: m-ping 900ms var(--e-soft) 120ms;
+}
+
+/* Two counter-moving layers: the window slides right, its text slides left by the same amount,
+   so a soft band of light crosses static text without repainting it. */
+@keyframes m-sheen-window {
+  0% { transform: translateX(-100%); }
+  34%, 100% { transform: translateX(100%); }
+}
+@keyframes m-sheen-text {
+  0% { transform: translateX(100%); }
+  34%, 100% { transform: translateX(-100%); }
+}
+.m-sheen-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent 20%, #000 50%, transparent 80%);
+  mask-image: linear-gradient(100deg, transparent 20%, #000 50%, transparent 80%);
+  animation: m-sheen-window var(--m-t, 6s) linear infinite;
+}
+.m-sheen-text {
+  display: block;
+  white-space: pre;
+  animation: m-sheen-text var(--m-t, 6s) linear infinite;
+}
+
+/* Floating light dust in front of the key art. */
+@keyframes m-mote {
+  0% { transform: translate3d(0, -6vh, 0); opacity: 0; }
+  12% { opacity: var(--m-o, 0.6); }
+  85% { opacity: var(--m-o, 0.6); }
+  100% { transform: translate3d(var(--m-dx, 40px), 104vh, 0); opacity: 0; }
+}
+.m-mote {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(255, 246, 214, 0.35) 55%, transparent 72%);
+  opacity: 0;
+  animation: m-mote var(--m-t, 18s) linear var(--m-d, 0s) infinite;
+}
+
+@keyframes m-hero-settle {
+  from {
+    opacity: 0;
+    scale: 1.12;
+  }
+}
+.m-hero-settle {
+  animation: m-hero-settle 1500ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* ---------- Reduced motion: keep state changes, drop travel ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  .m-mote,
+  .m-sheen-window,
+  .m-progress-sheen {
+    display: none;
+  }
+  .animate-spin {
+    animation-duration: 1.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* ---------- Memory-saving mode: the same reduction, chosen in the settings ---------- */
+
+:root[data-saver="on"] *,
+:root[data-saver="on"] *::before,
+:root[data-saver="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  will-change: auto !important;
+  backdrop-filter: none !important;
+}
+:root[data-saver="on"] .m-mote,
+:root[data-saver="on"] .m-breathe,
+:root[data-saver="on"] .m-sheen-window,
+:root[data-saver="on"] .m-progress-sheen {
+  display: none;
+}
+/* Waiting must stay visible, but eight steps a turn are enough. */
+:root[data-saver="on"] .animate-spin {
+  animation: spin 1.2s steps(8) infinite !important;
+}

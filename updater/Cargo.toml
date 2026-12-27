@@ -1,0 +1,16 @@
+[package]
+name = "overfield-updater"
+version = "1.2.0"
+edition = "2021"
+description = "Standalone transactional self-updater (Updater.exe) for Aiorila-LHLauncher"
+
+[[bin]]
+name = "Updater"
+path = "src/main.rs"
+
+[dependencies]
+lh-tuf-core = { path = "../crates/lh-tuf-core" }
+chrono = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

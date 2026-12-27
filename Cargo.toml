@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/lh-tuf-core",
+    "installer",
+    "src-tauri",
+    "tools/lh-signer",
+    "uninstaller",
+    "updater",
+]
