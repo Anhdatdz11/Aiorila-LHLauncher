@@ -328,12 +328,20 @@ impl ModLibrary {
         let enabled = self.enabled();
         let mut result = AppliedMods::default();
         let mut plan: Vec<(PathBuf, String)> = Vec::new();
+        let mut used: Vec<ModManifest> = Vec::new();
         for m in self.installed() {
             if !enabled.contains(&m.id) {
                 continue;
             }
             if !is_compatible(game_dir, &m) {
-                result.skipped.push(m.name);
+                let reason = "made for another game version";
+                result.skipped.push(format!("{} ({reason})", m.name));
+                continue;
+            }
+            // Launcher 1.3.0 joins mods for one file and may have left several on in this list.
+            if let Some(other) = used.iter().find(|other| overlap(other, &m)) {
+                let reason = format!("changes the same files as {}", other.name);
+                result.skipped.push(format!("{} ({reason})", m.name));
                 continue;
             }
             for bundle in &m.bundles {
@@ -344,7 +352,8 @@ impl ModLibrary {
                         .map(|rel| (source.clone(), rel)),
                 );
             }
-            result.applied.push(m.name);
+            result.applied.push(m.name.clone());
+            used.push(m);
         }
         if plan.is_empty() {
             return Ok(result);
@@ -360,7 +369,7 @@ impl ModLibrary {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct AppliedMods {
     pub applied: Vec<String>,
-    /// Enabled, but made for another version of the game.
+    /// Enabled, but not usable, each with the reason.
     pub skipped: Vec<String>,
 }
 
@@ -477,6 +486,10 @@ fn put_in_place(game_dir: &Path, plan: &[(PathBuf, String)]) -> Result<(), Launc
 
 fn set_aside(game_dir: &Path, originals: &Path, rel: &str) -> Result<(), LauncherError> {
     let backup = originals.join(rel);
+    // What is in the game now is then a mod, and moving it here would destroy the original.
+    if backup.exists() {
+        return Err(invalid(format!("{rel} is already replaced by a mod")));
+    }
     if let Some(parent) = backup.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -670,7 +683,7 @@ mod tests {
         lab.lib.install(&zip).unwrap();
         assert!(!lab.lib.list(&lab.game)[0].compatible);
         let done = lab.lib.apply(&lab.game).unwrap();
-        assert_eq!(done.skipped, ["old-mod"]);
+        assert_eq!(done.skipped, ["old-mod (made for another game version)"]);
         lab.assert_original();
     }
 
@@ -700,6 +713,34 @@ mod tests {
         lab.lib.remove("two").unwrap();
         assert_eq!(on(&lab.lib), [false]);
         assert!(lab.lib.enabled().is_empty());
+    }
+
+    #[test]
+    fn two_mods_for_one_file_never_cost_the_original() {
+        let lab = Lab::new();
+        let (one, two) = (bundle("one"), bundle("two"));
+        for (id, data) in [("one", &one), ("two", &two)] {
+            let zip = lab.zip(id, "", &[(CACHED, data)]);
+            lab.lib.install(&zip).unwrap();
+        }
+        // As a later launcher that joins such mods may leave the list.
+        lab.lib.save_enabled(&["one".into(), "two".into()]).unwrap();
+        let done = lab.lib.apply(&lab.game).unwrap();
+        assert_eq!(done.applied, ["one"]);
+        assert_eq!(done.skipped, ["two (changes the same files as one)"]);
+        assert_eq!(fs::read(lab.cached("__data")).unwrap(), one);
+        restore(&lab.game).unwrap();
+        lab.assert_original();
+
+        let rel = format!("{CACHE_DIR}/fe/{CACHED}/__data");
+        let sources = ["one", "two"].map(|name| {
+            let path = lab._tmp.path().join(name);
+            fs::write(&path, bundle(name)).unwrap();
+            (path, rel.clone())
+        });
+        assert!(put_in_place(&lab.game, &sources).is_err());
+        restore(&lab.game).unwrap();
+        lab.assert_original();
     }
 
     #[test]

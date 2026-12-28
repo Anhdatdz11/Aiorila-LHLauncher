@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "aiorila-lh-downloader"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "hex",
  "lh-tuf-core",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "aiorila-lh-uninstaller"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "chrono",
  "lh-tuf-core",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "aiorila-lhlauncher"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -2044,7 +2044,7 @@ dependencies = [
 
 [[package]]
 name = "lh-signer"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "lh-tuf-core"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -2563,7 +2563,7 @@ dependencies = [
 
 [[package]]
 name = "overfield-updater"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "chrono",
  "lh-tuf-core",

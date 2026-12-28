@@ -78,7 +78,7 @@ The launcher has no Authenticode signature yet, so your browser and Windows Smar
 Only download from this repository's [GitHub Releases](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases). Before you open the file, compare its SHA-256 checksum with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Aiorila-LHLauncher-1.2.0-BetaTest-win64.zip -Algorithm SHA256
+Get-FileHash .\Aiorila-LHLauncher-1.2.1-BetaTest-win64.zip -Algorithm SHA256
 ```
 
 If the checksum does not match, delete the file and download it again. Do not turn off security software to run a file you cannot verify.
@@ -138,6 +138,11 @@ Choose the language, launch behavior, default artwork, gradient or custom image;
 </table>
 
 <sub>Click an image to view it at full size. Update channels are signed with Ed25519 and downloads are checked with SHA-256; this is not an independent security audit claim.</sub>
+
+### New in 1.2.1
+
+- **Keeps the game's original files safe:** when two mods that change the same file are both on, the launcher uses only one and writes the reason to the log. Before, the original file could be replaced by a mod's file.
+- **Ready for 1.3.0:** shares its mod list with the next version, and switching between the two does not damage the game.
 
 ### New in 1.2.0
 
@@ -240,7 +245,7 @@ Some artwork and components have their own licences, see [NOTICE.md](NOTICE.md).
 | Project | Role | Status |
 | :--- | :--- | :--- |
 | [**OverField-LH**](https://github.com/Anhdatdz11/OverField-LH) | Independent Rust server runtime; developer-focused technical documentation | Beta |
-| **Aiorila-LHLauncher** | Player-facing companion launcher | [1.2.0 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
+| **Aiorila-LHLauncher** | Player-facing companion launcher | [1.2.1 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
 
 > [!NOTE]
 > This is an independent preservation project. It is not affiliated with or endorsed by the developer or publisher of OverField. The game's name, artwork and trademarks belong to their respective owners.

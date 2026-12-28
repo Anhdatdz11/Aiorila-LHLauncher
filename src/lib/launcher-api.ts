@@ -833,7 +833,7 @@ let mockReports: MyReport[] = [
   mockReport(0, "lỗi đăng nhập", "received", null),
   mockReport(2, "launcher tự tắt", "fixed_here", "Launcher thoát khi đổi thư mục", {
     component: "launcher",
-    version: "1.2.0",
+    version: "1.2.1",
   }),
   mockReport(3, "không thấy nhân vật", "need_info", "Danh sách nhân vật trống"),
 ];
@@ -928,10 +928,10 @@ async function browserMockInvoke<T>(
       const root = String(args?.rootPath ?? mockConfig.installRoot ?? "C:\\Aiorila\\OverField-LH");
       return {
         root,
-        version: "1.2.0",
+        version: "1.2.1",
         exeName: "AiorilaLH.exe",
-        versionDir: `${root}\\1.2.0`,
-        everythingToolsDir: `${root}\\1.2.0\\tools\\everything`,
+        versionDir: `${root}\\1.2.1`,
+        everythingToolsDir: `${root}\\1.2.1\\tools\\everything`,
         cacheDir: `${root}\\Cache`,
         logsDir: `${root}\\Logs`,
         backendDir: `${root}\\Backend`,
@@ -950,10 +950,10 @@ async function browserMockInvoke<T>(
         pathValid: true,
         layout: {
           root,
-          version: "1.2.0",
+          version: "1.2.1",
           exeName: "AiorilaLH.exe",
-          versionDir: `${root}\\1.2.0`,
-          everythingToolsDir: `${root}\\1.2.0\\tools\\everything`,
+          versionDir: `${root}\\1.2.1`,
+          everythingToolsDir: `${root}\\1.2.1\\tools\\everything`,
           cacheDir: `${root}\\Cache`,
           logsDir: `${root}\\Logs`,
           backendDir: `${root}\\Backend`,
@@ -999,8 +999,8 @@ async function browserMockInvoke<T>(
       } as T;
     case "check_launcher_update":
       return {
-        currentVersion: "1.2.0",
-        latestVersion: "1.2.0",
+        currentVersion: "1.2.1",
+        latestVersion: "1.2.1",
         updateAvailable: false,
         releaseNotes: null,
         totalBytes: 0,
@@ -1158,7 +1158,7 @@ async function browserMockInvoke<T>(
     case "prepare_feedback_diagnostics":
       return {
         versions: {
-          launcherVersion: "1.2.0",
+          launcherVersion: "1.2.1",
           gameVersion: "W5.0-BetaTest-1.0",
           backendVersion: "local",
           releaseChannel: "stable",

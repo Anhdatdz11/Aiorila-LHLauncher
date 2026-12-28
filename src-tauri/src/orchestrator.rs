@@ -2577,10 +2577,7 @@ impl LauncherRuntime {
                     self.emit_log_line(sink, LogLevel::Info, "mods", line).await;
                 }
                 if !done.skipped.is_empty() {
-                    let line = format!(
-                        "Mods made for another game version were left out: {}",
-                        done.skipped.join(", ")
-                    );
+                    let line = format!("Mods left out: {}", done.skipped.join(", "));
                     self.emit_log_line(sink, LogLevel::Warn, "mods", line).await;
                 }
             }

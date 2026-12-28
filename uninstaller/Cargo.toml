@@ -1,6 +1,6 @@
 [package]
 name = "aiorila-lh-uninstaller"
-version = "1.2.0"
+version = "1.2.1"
 description = "Standalone uninstaller (Uninstaller.exe) for Aiorila-LHLauncher. Needs no network."
 authors = ["OverField Preservation"]
 edition = "2021"
