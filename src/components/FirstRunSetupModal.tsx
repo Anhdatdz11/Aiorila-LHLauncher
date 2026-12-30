@@ -52,7 +52,7 @@ export function FirstRunSetupModal({
 
   if (!mounted) return null;
 
-  const versionLabel = preview?.version ?? "1.2.1";
+  const versionLabel = preview?.version ?? "1.2.2";
 
   const handleBrowse = async () => {
     if (!isTauriRuntime()) return;

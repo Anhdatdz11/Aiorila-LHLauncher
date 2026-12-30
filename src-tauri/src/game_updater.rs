@@ -1353,7 +1353,8 @@ pub fn normalize_dir_for_compare(path: &Path) -> String {
 /// Computes the updated `catalog_dir` when `game_dir` changes or moves.
 /// - Nested catalogs under `old_game_dir` are rebased cleanly under `new_game_dir`.
 /// - Independent external catalogs that already exist outside `old_game_dir` are preserved.
-/// - Empty or missing catalogs fall back to `<new_game_dir>/catalog` when it exists.
+/// - An empty catalog path becomes `<new_game_dir>/catalog`, where a download will put it.
+/// - Missing external catalogs fall back to `<new_game_dir>/catalog` when it exists.
 pub fn compute_rebased_catalog_dir(
     old_game_dir: &Path,
     new_game_dir: &Path,
@@ -1361,12 +1362,7 @@ pub fn compute_rebased_catalog_dir(
 ) -> PathBuf {
     let old_cat_raw = old_catalog_dir.to_string_lossy();
     if old_cat_raw.trim().is_empty() {
-        let candidate = new_game_dir.join("catalog");
-        return if candidate.is_dir() {
-            candidate
-        } else {
-            old_catalog_dir.to_path_buf()
-        };
+        return new_game_dir.join("catalog");
     }
 
     let old_game_norm = normalize_dir_for_compare(old_game_dir);

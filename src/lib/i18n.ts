@@ -130,6 +130,7 @@ export interface Dictionary {
     accessDenied: string;
     fileInUse: string;
     fileMissing: string;
+    gameDataMissing: string;
     gameStart: string;
     gameStop: string;
     serverStart: string;
@@ -709,6 +710,7 @@ const vi: Dictionary = {
     accessDenied: "Windows không cho Launcher mở file. Kiểm tra phần mềm diệt virus hoặc chọn thư mục khác.",
     fileInUse: "Có file đang bị chương trình khác dùng. Hãy đóng chương trình đó rồi thử lại.",
     fileMissing: "Thiếu một file cần dùng. Hãy bấm Kiểm tra và sửa file game.",
+    gameDataMissing: "Thiếu dữ liệu game. Hãy bấm Cập nhật để tải phần còn thiếu.",
     gameStop: "Game chưa đóng xong nên Launcher vẫn mở. Hãy thoát game rồi đóng lại.",
     gameStart: "Không mở được game. Hãy bấm Kiểm tra và sửa file game rồi thử lại.",
     serverStart: "Máy chủ game không khởi động được. Hãy thử lại. Nếu vẫn bị, hãy khởi động lại máy.",
@@ -1300,6 +1302,7 @@ const en: Dictionary = {
     accessDenied: "Windows blocked access to a file. Check your antivirus or choose another folder.",
     fileInUse: "A file is in use by another program. Close that program and try again.",
     fileMissing: "A required file is missing. Use Check and repair game files.",
+    gameDataMissing: "Some game data is missing. Press Update to download it.",
     gameStop: "The game has not finished closing, so the Launcher stays open. Exit the game, then close again.",
     gameStart: "The game could not start. Use Check and repair game files, then try again.",
     serverStart: "The game server could not start. Try again. If it still fails, restart your PC.",

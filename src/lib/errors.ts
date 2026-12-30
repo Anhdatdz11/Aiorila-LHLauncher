@@ -81,6 +81,8 @@ const RULES: ReadonlyArray<readonly [RegExp, ErrorKey]> = [
     /blocklisted|cannot be inside|traversal|null bytes|is an existing file|directory cannot be empty/i,
     "folderForbidden",
   ],
+  // Before every rule that would read "manifest" or "game folder" into these.
+  [/CN catalog|Catalog directory not found/i, "gameDataMissing"],
   [/No game executable|Source directory does not exist/i, "gameFolder"],
   [/failed to remove old directory/i, "oldFolderLeft"],
 
@@ -100,6 +102,9 @@ const RULES: ReadonlyArray<readonly [RegExp, ErrorKey]> = [
     /network|\bHTTP \d|\bfetch|timed out|timeout|\bdns\b|connection|sending request|stream error|No (download URLs|manifest URL)|Failed to obtain|Failed (to read|parsing) https?:/i,
     "network",
   ],
+  [/not writable/i, "accessDenied"],
+  // A file on this computer, even when its name says "manifest".
+  [/Missing\/invalid items|Missing required game files|Catalog manifest missing/i, "fileMissing"],
   [/channel|manifest|-stable\.json|metadata|package '|SHA-256 hex/i, "badChannel"],
   [/os error [23]\b/i, "fileMissing"],
 ];

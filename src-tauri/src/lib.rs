@@ -105,6 +105,8 @@ pub fn run() {
                 } else {
                     LauncherState::Corrupted
                 }
+            } else if config.first_run_completed {
+                LauncherRuntime::state_with_game(&config)
             } else {
                 LauncherState::Ready
             };

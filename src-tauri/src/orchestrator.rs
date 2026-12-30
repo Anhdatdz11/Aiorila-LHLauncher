@@ -530,6 +530,16 @@ impl LauncherRuntime {
         cfg.catalog_dir = rebased.to_string_lossy().to_string();
     }
 
+    /// The state of a complete game folder. The server also reads the game data (catalog), which a
+    /// folder copied from elsewhere lacks; `UpdateAvailable` lets the main button download it.
+    pub fn state_with_game(cfg: &LauncherConfig) -> LauncherState {
+        if cfg.dry_run_mode || catalog_manifest_path(cfg).is_file() {
+            LauncherState::Ready
+        } else {
+            LauncherState::UpdateAvailable
+        }
+    }
+
     /// Applies the outcome of `verify_game_files` without holding `state_machine`
     /// across event emission or `emit_log_line` (prevents L03 self-deadlock).
     pub async fn apply_verify_game_files_outcome(
@@ -547,10 +557,14 @@ impl LauncherRuntime {
             self.emit_log_line(sink, LogLevel::Error, "verify", message)
                 .await;
         } else {
+            let next = Self::state_with_game(&*self.config.lock().await);
             let payload = {
                 let mut sm = self.state_machine.lock().await;
-                if sm.current() == LauncherState::Corrupted {
-                    Some(sm.force_state(LauncherState::Ready, Some("Verification passed".into())))
+                let current = sm.current();
+                if current == LauncherState::Corrupted
+                    || current == LauncherState::Ready && next != LauncherState::Ready
+                {
+                    Some(sm.force_state(next, Some(message.clone())))
                 } else {
                     None
                 }
@@ -1658,7 +1672,7 @@ impl LauncherRuntime {
             .join("x86_64")
             .join("PCGameSDK.dll");
         let backend_bin = Path::new(cfg.active_backend());
-        let catalog_manifest = Path::new(&cfg.catalog_dir).join("derived_manifest.sha256.json");
+        let catalog_manifest = catalog_manifest_path(cfg);
 
         if !backend_bin.is_file() {
             base.missing_items
@@ -2184,7 +2198,7 @@ impl LauncherRuntime {
         {
             // "Repair" looks for the game, which does not help when a save or the server is missing.
             let next = if validate_game_directory(&cfg.game_dir).valid {
-                LauncherState::Ready
+                Self::state_with_game(&cfg)
             } else {
                 LauncherState::Corrupted
             };
@@ -3064,7 +3078,7 @@ impl LauncherRuntime {
             SmartRepairOutcome::AlreadyValid => {
                 self.transition_and_emit(
                     sink.as_ref(),
-                    LauncherState::Ready,
+                    Self::state_with_game(&cfg),
                     Some(report.message.clone()),
                 )
                 .await?;
@@ -3072,6 +3086,7 @@ impl LauncherRuntime {
                     .await;
             }
             SmartRepairOutcome::AutoSelected => {
+                let mut next = Self::state_with_game(&cfg);
                 if let Some(ref chosen) = report.selected_path {
                     let updated = {
                         let mut guard = self.config.lock().await;
@@ -3083,13 +3098,10 @@ impl LauncherRuntime {
                         guard.clone()
                     };
                     let _ = self.refresh_accounts_backend_from_config(&updated).await;
+                    next = Self::state_with_game(&updated);
                 }
-                self.transition_and_emit(
-                    sink.as_ref(),
-                    LauncherState::Ready,
-                    Some(report.message.clone()),
-                )
-                .await?;
+                self.transition_and_emit(sink.as_ref(), next, Some(report.message.clone()))
+                    .await?;
                 self.emit_log_line(sink.as_ref(), LogLevel::Info, "repair", &report.message)
                     .await;
             }
@@ -3149,7 +3161,7 @@ impl LauncherRuntime {
         let payload = {
             let mut sm = self.state_machine.lock().await;
             sm.force_state(
-                LauncherState::Ready,
+                Self::state_with_game(&updated),
                 Some(format!("Repaired game_dir: {path}")),
             )
         };
@@ -3236,6 +3248,12 @@ impl LauncherRuntime {
                 sm.force_state(next_state, Some(msg))
             };
             sink.emit_state(&payload);
+        } else if Self::state_with_game(&updated_cfg) != LauncherState::Ready {
+            let payload = self.state_machine.lock().await.force_state(
+                LauncherState::UpdateAvailable,
+                Some("Game data (catalog) is missing".to_string()),
+            );
+            sink.emit_state(&payload);
         }
 
         Ok(InitializeInstallRootResult {
@@ -3304,7 +3322,7 @@ impl LauncherRuntime {
         let state_payload = {
             let mut sm = self.state_machine.lock().await;
             sm.force_state(
-                LauncherState::Ready,
+                Self::state_with_game(&updated),
                 Some(format!("Client path verified: {trimmed}")),
             )
         };
@@ -3621,7 +3639,7 @@ impl LauncherRuntime {
             let state_payload = {
                 let mut sm = self.state_machine.lock().await;
                 sm.force_state(
-                    LauncherState::Ready,
+                    Self::state_with_game(&updated),
                     Some(format!("Auto-discovered client: {winner}")),
                 )
             };
@@ -3688,6 +3706,10 @@ pub(crate) fn is_directory_writable(dir: &Path) -> bool {
         }
         Err(_) => false,
     }
+}
+
+fn catalog_manifest_path(cfg: &LauncherConfig) -> PathBuf {
+    Path::new(&cfg.catalog_dir).join("derived_manifest.sha256.json")
 }
 
 pub fn validate_game_directory(raw_path: &str) -> GameImportValidation {
@@ -4710,10 +4732,14 @@ mod tests {
     #[tokio::test]
     async fn l03_verify_game_files_outcome_never_deadlocks_on_either_branch() {
         let tmp = TempDir::new().expect("tempdir");
+        fs::write(tmp.path().join("derived_manifest.sha256.json"), b"{}").expect("write manifest");
         let runtime = LauncherRuntime::new(
             LauncherStateMachine::new(LauncherState::Ready),
             ConfigStore::new(tmp.path()),
-            LauncherConfig::default(),
+            LauncherConfig {
+                catalog_dir: tmp.path().to_string_lossy().to_string(),
+                ..Default::default()
+            },
             JsonAccountRepository::open(tmp.path()).expect("accounts"),
         );
         let sink = Arc::new(RecordingSink::new());
@@ -4731,6 +4757,53 @@ mod tests {
             .await
             .expect("state snapshot must remain responsive after verify");
         }
+        assert_eq!(
+            runtime.state_machine.lock().await.current(),
+            LauncherState::Ready
+        );
+    }
+
+    #[tokio::test]
+    async fn a_game_without_its_data_offers_the_download_instead_of_play() {
+        let tmp = TempDir::new().expect("tempdir");
+        let game = tmp.path().join("game");
+        fs::create_dir_all(game.join("launcher_Data/Plugins/x86_64")).expect("mkdir");
+        fs::write(game.join("launcher.exe"), b"x").expect("exe");
+        fs::write(game.join("GameAssembly.dll"), b"x").expect("dll");
+        let runtime = LauncherRuntime::new(
+            LauncherStateMachine::new(LauncherState::Corrupted),
+            ConfigStore::new(tmp.path()),
+            LauncherConfig::default(),
+            JsonAccountRepository::open(tmp.path()).expect("accounts"),
+        );
+        let sink = Arc::new(RecordingSink::new());
+        let game_dir = game.to_string_lossy().to_string();
+
+        let cfg = runtime
+            .submit_manual_game_path(game_dir.clone(), sink.clone())
+            .await
+            .expect("game folder accepted");
+        assert_eq!(PathBuf::from(&cfg.catalog_dir), game.join("catalog"));
+        assert_eq!(
+            runtime.state_machine.lock().await.current(),
+            LauncherState::UpdateAvailable
+        );
+        let report = runtime.verify_live_environment(&cfg).await;
+        assert!(report.message.contains("CN catalog"), "{}", report.message);
+
+        // Launching finds the data gone: the state must not stay at "starting".
+        for from in [LauncherState::StartingBackend, LauncherState::Installing] {
+            let mut sm = LauncherStateMachine::new(from);
+            sm.transition(LauncherRuntime::state_with_game(&cfg), None)
+                .expect("the download can be offered");
+        }
+
+        fs::create_dir_all(&cfg.catalog_dir).expect("mkdir catalog");
+        fs::write(catalog_manifest_path(&cfg), b"{}").expect("manifest");
+        runtime
+            .submit_manual_game_path(game_dir, sink)
+            .await
+            .expect("game folder accepted");
         assert_eq!(
             runtime.state_machine.lock().await.current(),
             LauncherState::Ready

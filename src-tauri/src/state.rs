@@ -218,6 +218,7 @@ impl LauncherStateMachine {
                 | (LauncherState::Downloading, LauncherState::UpdateAvailable)
                 | (LauncherState::Installing, LauncherState::Ready)
                 | (LauncherState::Installing, LauncherState::Corrupted)
+                | (LauncherState::Installing, LauncherState::UpdateAvailable)
                 | (LauncherState::UpdateAvailable, LauncherState::Downloading)
                 | (LauncherState::UpdateAvailable, LauncherState::Ready)
                 | (LauncherState::Ready, LauncherState::StartingBackend)
@@ -228,6 +229,10 @@ impl LauncherStateMachine {
                 | (LauncherState::StartingBackend, LauncherState::Playing)
                 | (LauncherState::StartingBackend, LauncherState::Ready)
                 | (LauncherState::StartingBackend, LauncherState::Corrupted)
+                | (
+                    LauncherState::StartingBackend,
+                    LauncherState::UpdateAvailable
+                )
                 | (LauncherState::Playing, LauncherState::Ready)
                 | (LauncherState::Playing, LauncherState::Corrupted)
                 | (LauncherState::Corrupted, LauncherState::Installing)

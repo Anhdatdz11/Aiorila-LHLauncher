@@ -78,7 +78,7 @@ The launcher has no Authenticode signature yet, so your browser and Windows Smar
 Only download from this repository's [GitHub Releases](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases). Before you open the file, compare its SHA-256 checksum with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Aiorila-LHLauncher-1.2.1-BetaTest-win64.zip -Algorithm SHA256
+Get-FileHash .\Aiorila-LHLauncher-1.2.2-BetaTest-win64.zip -Algorithm SHA256
 ```
 
 If the checksum does not match, delete the file and download it again. Do not turn off security software to run a file you cannot verify.
@@ -138,6 +138,12 @@ Choose the language, launch behavior, default artwork, gradient or custom image;
 </table>
 
 <sub>Click an image to view it at full size. Update channels are signed with Ed25519 and downloads are checked with SHA-256; this is not an independent security audit claim.</sub>
+
+### New in 1.2.2
+
+- **Downloads missing game data:** when the game folder lacks its data (catalog), the main button becomes **Update** and downloads just that part. Before, the launcher still showed **Play** and then wrongly blamed the server.
+- **Errors point to the right place:** a file missing on your PC is no longer shown as a problem with the update server.
+- **No restart needed** after the game data is downloaded: profiles work right away.
 
 ### New in 1.2.1
 
@@ -245,7 +251,7 @@ Some artwork and components have their own licences, see [NOTICE.md](NOTICE.md).
 | Project | Role | Status |
 | :--- | :--- | :--- |
 | [**OverField-LH**](https://github.com/Anhdatdz11/OverField-LH) | Independent Rust server runtime; developer-focused technical documentation | Beta |
-| **Aiorila-LHLauncher** | Player-facing companion launcher | [1.2.1 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
+| **Aiorila-LHLauncher** | Player-facing companion launcher | [1.2.2 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
 
 > [!NOTE]
 > This is an independent preservation project. It is not affiliated with or endorsed by the developer or publisher of OverField. The game's name, artwork and trademarks belong to their respective owners.

@@ -85,7 +85,7 @@ export function App() {
     sha256Enforced: true,
   });
   const [versions, setVersions] = useState<VersionSummary>({
-    launcherVersion: "1.2.1",
+    launcherVersion: "1.2.2",
     gameVersion: null,
     backendVersion: null,
   });

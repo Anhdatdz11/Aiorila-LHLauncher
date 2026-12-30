@@ -3,7 +3,7 @@ Stages the portable Beta Test tree, checks it, and writes the ZIP plus SHA256SUM
 Normally called by build-beta-release.ps1. Uploads nothing.
 #>
 param(
-    [string]$Version = "1.2.1",
+    [string]$Version = "1.2.2",
     [string]$ReleaseDir = "",
     [string]$OutDir = "",
     [string]$PubKeyPath = "",

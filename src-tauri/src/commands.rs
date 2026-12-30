@@ -285,7 +285,10 @@ pub async fn check_game_path_health(
         if !result.valid && sm.current() == LauncherState::Ready {
             Some(sm.force_state(LauncherState::Corrupted, Some(result.message.clone())))
         } else if result.valid && sm.current() == LauncherState::Corrupted {
-            Some(sm.force_state(LauncherState::Ready, Some(result.message.clone())))
+            Some(sm.force_state(
+                LauncherRuntime::state_with_game(&cfg),
+                Some(result.message.clone()),
+            ))
         } else {
             None
         }
@@ -813,6 +816,8 @@ async fn run_game_update(
             runtime
                 .game_version_applied(&res.version, is_newest, switch_to.is_some())
                 .await?;
+            // Profiles need the game data that may only have arrived now.
+            let _ = runtime.refresh_accounts_backend_from_config(&cfg).await;
             let mut sm = runtime.state_machine.lock().await;
             let p = sm.force_state(LauncherState::Ready, Some(res.message.clone()));
             sink.emit_state(&p);
@@ -1151,6 +1156,7 @@ pub async fn select_backend_binary(
 
 #[tauri::command]
 pub async fn import_game_directory(
+    app: AppHandle,
     runtime: State<'_, LauncherRuntime>,
     path: String,
 ) -> Result<GameImportValidation, LauncherError> {
@@ -1166,6 +1172,25 @@ pub async fn import_game_directory(
             cfg.clone()
         };
         let _ = runtime.refresh_accounts_backend_from_config(&updated).await;
+        let payload = {
+            let mut sm = runtime.state_machine.lock().await;
+            matches!(
+                sm.current(),
+                LauncherState::Ready
+                    | LauncherState::NotInstalled
+                    | LauncherState::UpdateAvailable
+                    | LauncherState::Corrupted
+            )
+            .then(|| {
+                sm.force_state(
+                    LauncherRuntime::state_with_game(&updated),
+                    Some(validation.message.clone()),
+                )
+            })
+        };
+        if let Some(p) = payload {
+            sink_from_app(app).emit_state(&p);
+        }
     }
     Ok(validation)
 }
