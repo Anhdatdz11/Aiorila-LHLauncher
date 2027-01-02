@@ -12,6 +12,7 @@ pub mod localplay;
 pub mod mods;
 pub mod orchestrator;
 pub mod ownership;
+pub mod ports;
 pub mod self_updater;
 pub mod settings;
 pub mod sha_policy;

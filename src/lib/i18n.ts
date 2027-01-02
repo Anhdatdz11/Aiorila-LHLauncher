@@ -97,6 +97,7 @@ export interface Dictionary {
     backendFileMissing: string;
     backendFileInvalid: string;
     saveMissing: string;
+    saveEmptied: string;
     saveExists: string;
     saveInvalid: string;
     serverRunning: string;
@@ -447,6 +448,8 @@ export interface Dictionary {
     httpPort: string;
     tcpPort: string;
     applyPorts: string;
+    portsHint: string;
+    portsRunning: string;
     importDirBtn: string;
     openGameDir: string;
     openBackendDir: string;
@@ -663,7 +666,7 @@ const vi: Dictionary = {
     cancelled: "Đã hủy.",
     diskSpace: "Ổ đĩa không đủ chỗ trống: cần {need} GB, còn {free} GB.",
     diskFull: "Ổ đĩa đã đầy. Hãy dọn bớt rồi thử lại.",
-    portBusy: "Cổng {1} đang bị chương trình khác dùng. Hãy tắt chương trình đó hoặc khởi động lại máy.",
+    portBusy: "Launcher không mở được cổng nào, kể cả cổng {1}. Hãy kiểm tra phần mềm bảo mật hoặc khởi động lại máy.",
     portInvalid: "Số cổng không hợp lệ. Hãy dùng các số khác nhau, từ 1024 đến 65535.",
     nameTaken: "Đã có hồ sơ dùng tên này.",
     nameLength: "Tên phải dài từ 2 đến 32 ký tự.",
@@ -677,6 +680,7 @@ const vi: Dictionary = {
     backendFileMissing: "Không thấy tệp Backend bạn đã chọn. Vào Cài đặt game, chọn lại tệp hoặc bấm Về bản đã cài.",
     backendFileInvalid: "Tệp này không phải Backend của OverField (lh-server.exe).",
     saveMissing: "Không tìm thấy file save của hồ sơ này.",
+    saveEmptied: "File save của hồ sơ này bị rỗng. Launcher giữ nguyên nó và không tạo nhân vật mới đè lên. Hãy khôi phục một bản sao lưu.",
     saveExists: "Đã có file save trùng tên. Hãy chọn tên hồ sơ khác.",
     saveInvalid: "Không đọc được file này. Hãy chọn đúng file save của OverField.",
     serverRunning: "Máy chủ game đang chạy rồi.",
@@ -1035,6 +1039,8 @@ const vi: Dictionary = {
     httpPort: "HTTP Port",
     tcpPort: "TCP Gateway Port",
     applyPorts: "Cập nhật Port",
+    portsHint: "Cổng ưu tiên. Nếu có chương trình khác đang dùng, Launcher tự chuyển sang cổng trống cho lần chơi đó.",
+    portsRunning: "Đang chạy ở HTTP {http}, TCP {tcp}.",
     importDirBtn: "Chọn & Kiểm tra Game",
     openGameDir: "Thư mục Game",
     openBackendDir: "Thư mục Backend",
@@ -1255,7 +1261,7 @@ const en: Dictionary = {
     cancelled: "Cancelled.",
     diskSpace: "Not enough disk space: {need} GB needed, {free} GB free.",
     diskFull: "The disk is full. Free up some space and try again.",
-    portBusy: "Port {1} is used by another program. Close that program or restart your PC.",
+    portBusy: "The Launcher could not open any port, including {1}. Check your security software or restart your PC.",
     portInvalid: "Invalid port. Use different numbers from 1024 to 65535.",
     nameTaken: "A profile with this name already exists.",
     nameLength: "The name must be 2 to 32 characters long.",
@@ -1269,6 +1275,7 @@ const en: Dictionary = {
     backendFileMissing: "The Backend file you chose is gone. Open Game settings, then choose a file again or go back to the installed version.",
     backendFileInvalid: "This file is not an OverField Backend (lh-server.exe).",
     saveMissing: "The save file of this profile was not found.",
+    saveEmptied: "The save of this profile is empty. The launcher left it as it is and did not put a new character in its place. Restore a backup.",
     saveExists: "A save with this name already exists. Choose another profile name.",
     saveInvalid: "This file could not be read. Choose an OverField save file.",
     serverRunning: "The game server is already running.",
@@ -1627,6 +1634,8 @@ const en: Dictionary = {
     httpPort: "HTTP Port",
     tcpPort: "TCP Gateway Port",
     applyPorts: "Apply Ports",
+    portsHint: "Preferred ports. If another program is using one, the Launcher moves to a free port for that session.",
+    portsRunning: "Running on HTTP {http}, TCP {tcp}.",
     importDirBtn: "Select & Verify Folder",
     openGameDir: "Game Folder",
     openBackendDir: "Backend Folder",

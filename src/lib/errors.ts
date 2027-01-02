@@ -31,6 +31,7 @@ const RULES: ReadonlyArray<readonly [RegExp, ErrorKey]> = [
     /profile tool is not installed|without launcher_profile_tool|backend is not configured|lh-server.* not found|LocalPlay asset missing/i,
     "serverMissing",
   ],
+  [/is empty \(0 bytes\)/i, "saveEmptied"],
   [/Save file missing|SQLite save not found|Save file not found/i, "saveMissing"],
   [/Destination save already exists/i, "saveExists"],
   [

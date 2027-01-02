@@ -78,7 +78,7 @@ Launcher chưa có chữ ký số Authenticode, nên trình duyệt và Windows 
 Chỉ tải từ [GitHub Releases](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases) của repository này. Trước khi mở, hãy so mã SHA-256 của tệp với `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Aiorila-LHLauncher-1.2.2-BetaTest-win64.zip -Algorithm SHA256
+Get-FileHash .\Aiorila-LHLauncher-1.2.3-BetaTest-win64.zip -Algorithm SHA256
 ```
 
 Nếu mã không khớp, hãy xóa tệp và tải lại. Không tắt phần mềm bảo mật để chạy một tệp bạn chưa xác minh được.
@@ -138,6 +138,12 @@ Chọn ngôn ngữ, hành vi khi mở game, ảnh nền mặc định, gradient 
 </table>
 
 <sub>Bấm vào ảnh để xem kích thước đầy đủ. Kênh cập nhật được ký Ed25519 và tệp tải về được kiểm tra SHA-256; đây không phải tuyên bố kiểm định bảo mật độc lập.</sub>
+
+### Mới trong 1.2.3
+
+- **Cổng bận thì tự đổi:** khi có chương trình khác đang dùng cổng của launcher, nó tự chuyển sang cổng trống cho lần chơi đó. Số cổng trong Cài đặt giờ là cổng ưu tiên, và bạn không phải tự dò cổng nào còn trống.
+- **Save rỗng không bị đè:** nếu file save của hồ sơ đã chơi bị rỗng (0 byte), launcher giữ nguyên và nhắc bạn khôi phục bản sao lưu. Trước đây nó tạo nhân vật mới đè lên.
+- **Khôi phục an toàn hơn:** phần dữ liệu còn sót cạnh save hỏng được cất vào thư mục sao lưu trước khi bản khôi phục thay vào. Trước đây phần này bị xóa.
 
 ### Mới trong 1.2.2
 
@@ -251,7 +257,7 @@ Một số hình ảnh và thành phần có giấy phép riêng, xem [NOTICE.md
 | Dự án | Vai trò | Trạng thái |
 | :--- | :--- | :--- |
 | [**OverField-LH**](https://github.com/Anhdatdz11/OverField-LH) | Runtime máy chủ Rust độc lập; tài liệu kỹ thuật dành cho nhà phát triển | Beta |
-| **Aiorila-LHLauncher** | Trình khởi chạy đồng hành dành cho người chơi | [1.2.2 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
+| **Aiorila-LHLauncher** | Trình khởi chạy đồng hành dành cho người chơi | [1.2.3 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
 
 > [!NOTE]
 > Đây là dự án bảo tồn độc lập, không liên kết với hoặc được bảo trợ bởi nhà phát triển hay nhà phát hành OverField. Tên, artwork và thương hiệu của game thuộc về chủ sở hữu tương ứng.

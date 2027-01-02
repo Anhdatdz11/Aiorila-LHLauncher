@@ -371,6 +371,30 @@ fn has_sqlite_sidefiles(path: &Path) -> bool {
         .any(|sfx| PathBuf::from(format!("{base}{sfx}")).exists())
 }
 
+fn is_empty_file(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == 0)
+}
+
+/// A new profile has an empty file until its first start. An empty file of any other profile is a save that was
+/// lost: a new character must not take its place.
+pub fn awaits_first_start(profile: &AccountProfile) -> bool {
+    profile.schema_version.is_none()
+        && profile.last_played.is_none()
+        && !has_sqlite_sidefiles(Path::new(&profile.save_path))
+}
+
+/// What SQLite had not moved out of the `-wal` file may still be there, but SQLite deletes that file when it opens
+/// an empty save, even only to read it.
+pub fn refuse_emptied(save: &Path) -> Result<(), LauncherError> {
+    if is_empty_file(save) {
+        return Err(LauncherError::InvalidPath(format!(
+            "Save is empty (0 bytes) and was left as it is: {}",
+            save.display()
+        )));
+    }
+    Ok(())
+}
+
 fn ensure_no_sidefiles_without_tool(path: &Path, action: &str) -> Result<(), LauncherError> {
     if has_sqlite_sidefiles(path) {
         return Err(LauncherError::InvalidPath(format!(
@@ -531,6 +555,12 @@ impl JsonAccountRepository {
             .backend
             .as_ref()
             .ok_or_else(|| LauncherError::Other("Real SQLite backend is not configured".into()))?;
+        // Here too, because the helper comes with the backend and an older one does not look.
+        for pair in args.windows(2) {
+            if matches!(pair[0], "--db" | "--source-db") {
+                refuse_emptied(Path::new(pair[1]))?;
+            }
+        }
         let output = python_command(&backend.python_exe)
             .arg(&backend.profile_tool_script)
             .args(args)
@@ -568,6 +598,24 @@ impl JsonAccountRepository {
             .expect("create profile");
         fs::write(profile.save_path, save).expect("write save");
         self.backend = backend;
+    }
+
+    /// Copies the files of a save that cannot be opened, byte for byte, next to the backups. Nothing deletes them.
+    fn keep_remains(&self, profile_id: &str, save: &Path) -> Result<PathBuf, LauncherError> {
+        let stamp = Utc::now().format("%Y%m%d-%H%M%S-%3f");
+        let dir = self
+            .backups_dir
+            .join(format!("{profile_id}_{stamp}-remains"));
+        fs::create_dir_all(&dir)?;
+        let base = save.to_string_lossy();
+        let sides =
+            ["", "-wal", "-shm", "-journal"].map(|end| PathBuf::from(format!("{base}{end}")));
+        for file in sides.iter().filter(|file| file.is_file()) {
+            if let Some(name) = file.file_name() {
+                fs::copy(file, dir.join(name))?;
+            }
+        }
+        Ok(dir)
     }
 
     fn profiles_with_saves(&self) -> impl Iterator<Item = &AccountProfile> {
@@ -1003,8 +1051,8 @@ impl JsonAccountRepository {
             let path = Path::new(&p.save_path);
             p.save_status = match fs::metadata(path) {
                 Ok(meta) if meta.len() > 0 => SaveStatus::Healthy,
-                Ok(_) => SaveStatus::Empty,
-                Err(_) => SaveStatus::Missing,
+                Ok(_) if awaits_first_start(p) => SaveStatus::Empty,
+                _ => SaveStatus::Missing,
             };
         }
     }
@@ -1649,10 +1697,11 @@ impl AccountRepository for JsonAccountRepository {
         }
 
         let dest_path = PathBuf::from(&existing.save_path);
-        let dest_needs_safety_backup = dest_path.exists()
-            && (fs::metadata(&dest_path).is_ok_and(|m| m.len() > 0)
-                || has_sqlite_sidefiles(&dest_path));
-        if dest_needs_safety_backup {
+        if is_empty_file(&dest_path) {
+            if has_sqlite_sidefiles(&dest_path) {
+                self.keep_remains(profile_id, &dest_path)?;
+            }
+        } else if dest_path.exists() {
             // Never swallow pre-restore backup failures.
             self.backup_profile_save(profile_id)?;
         }
@@ -2371,5 +2420,77 @@ c.close()
         assert_eq!(fs::read(&dest).unwrap(), b"ORIG_DB");
         assert_eq!(fs::read(&dest_wal).unwrap(), b"ORIG_WAL");
         assert!(!rollback_dir.exists());
+    }
+
+    #[test]
+    fn an_emptied_save_is_no_new_profile() {
+        let Some(tool_script) = locate_localplay_profile_tool() else {
+            eprintln!("SKIP: launcher_profile_tool.py not found");
+            return;
+        };
+        let dir = TempDir::new().expect("tempdir");
+        let python = PathBuf::from("python");
+        let mut repo = JsonAccountRepository::open(dir.path()).expect("open repo");
+        let mut create = |name: &str| {
+            repo.create_profile(CreateProfileRequest {
+                display_name: name.into(),
+                avatar_id: "avatar-01".into(),
+                save_mode: CreateSaveMode::NewSave,
+            })
+            .expect("create profile")
+        };
+        let (new, played) = (create("New"), create("Played"));
+        assert!(awaits_first_start(&new));
+        let saves_root = dir.path().join("Saves");
+        repo.backend = Some(ProfileBackendConfig {
+            canonical_db_path: saves_root.join("AnhDat_Canonical").join("state_v3.sqlite3"),
+            saves_root,
+            lh_server_path: PathBuf::new(),
+            catalog_dir: PathBuf::new(),
+            python_exe: python.clone(),
+            profile_tool_script: tool_script,
+            real_sqlite_enabled: false,
+        });
+        let save = PathBuf::from(&played.save_path);
+        fs::remove_file(&save).unwrap();
+        seed_synthetic_save_sqlite(&python, &save, 3, 2_000_041, "u", "Nick");
+        repo.sync_profile_identity(&played.id, 2_000_041, 30114, "u".into(), 3)
+            .unwrap();
+        let backup = repo.backup_profile_save(&played.id).expect("backup");
+
+        let wal = PathBuf::from(format!("{}-wal", save.display()));
+        fs::write(&save, b"").unwrap();
+        fs::write(&wal, b"what is left").unwrap();
+        repo.refresh_save_statuses();
+        let now = repo.get_profile(&played.id).unwrap();
+        assert!(!awaits_first_start(&now));
+        assert_eq!(now.save_status, SaveStatus::Missing);
+        let status = repo.get_profile(&new.id).unwrap().save_status;
+        assert_eq!(status, SaveStatus::Empty);
+        for err in [
+            repo.inspect_real_save(&save).map(|_| ()),
+            repo.backup_profile_save(&played.id).map(|_| ()),
+            refuse_emptied(&save),
+        ] {
+            assert!(err.unwrap_err().to_string().contains("empty (0 bytes)"));
+        }
+        assert_eq!(fs::read(&wal).unwrap(), b"what is left");
+        assert_eq!(fs::metadata(&save).unwrap().len(), 0);
+
+        // A backup takes its place, and what was left is kept.
+        repo.restore_backup(&played.id, &backup.id)
+            .expect("restore");
+        assert!(!wal.exists());
+        let label = repo.inspect_real_save(&save).unwrap().player_label;
+        assert_eq!(label, 2_000_041);
+        let kept: Vec<_> = fs::read_dir(repo.backups_dir())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.path().is_dir())
+            .collect();
+        assert_eq!(kept.len(), 1);
+        let left = kept[0].path().join("state.sqlite3-wal");
+        assert_eq!(fs::read(left).unwrap(), b"what is left");
+        assert_eq!(repo.list_backups(Some(&played.id)).unwrap().len(), 1);
     }
 }

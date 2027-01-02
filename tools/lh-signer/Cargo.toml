@@ -1,6 +1,6 @@
 [package]
 name = "lh-signer"
-version = "1.2.2"
+version = "1.2.3"
 edition = "2021"
 description = "Offline Ed25519 keygen and manifest signing tool for Aiorila-LHLauncher"
 

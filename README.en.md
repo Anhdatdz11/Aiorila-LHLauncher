@@ -78,7 +78,7 @@ The launcher has no Authenticode signature yet, so your browser and Windows Smar
 Only download from this repository's [GitHub Releases](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases). Before you open the file, compare its SHA-256 checksum with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Aiorila-LHLauncher-1.2.2-BetaTest-win64.zip -Algorithm SHA256
+Get-FileHash .\Aiorila-LHLauncher-1.2.3-BetaTest-win64.zip -Algorithm SHA256
 ```
 
 If the checksum does not match, delete the file and download it again. Do not turn off security software to run a file you cannot verify.
@@ -138,6 +138,12 @@ Choose the language, launch behavior, default artwork, gradient or custom image;
 </table>
 
 <sub>Click an image to view it at full size. Update channels are signed with Ed25519 and downloads are checked with SHA-256; this is not an independent security audit claim.</sub>
+
+### New in 1.2.3
+
+- **Moves off a busy port:** when another program uses the launcher's port, it picks a free one for that session. The ports in the settings are now the preferred ones, and you no longer have to find out which port is free.
+- **Never covers an emptied save:** if the save of a profile you have played is empty (0 bytes), the launcher leaves it alone and asks you to restore a backup. Before, it put a new character in its place.
+- **Safer restore:** what is left next to a broken save is kept in the backup folder before the restored one takes its place. Before, it was deleted.
 
 ### New in 1.2.2
 
@@ -251,7 +257,7 @@ Some artwork and components have their own licences, see [NOTICE.md](NOTICE.md).
 | Project | Role | Status |
 | :--- | :--- | :--- |
 | [**OverField-LH**](https://github.com/Anhdatdz11/OverField-LH) | Independent Rust server runtime; developer-focused technical documentation | Beta |
-| **Aiorila-LHLauncher** | Player-facing companion launcher | [1.2.2 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
+| **Aiorila-LHLauncher** | Player-facing companion launcher | [1.2.3 Beta Test](https://github.com/Anhdatdz11/Aiorila-LHLauncher/releases/latest) |
 
 > [!NOTE]
 > This is an independent preservation project. It is not affiliated with or endorsed by the developer or publisher of OverField. The game's name, artwork and trademarks belong to their respective owners.

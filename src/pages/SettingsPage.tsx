@@ -1016,6 +1016,14 @@ export function SettingsPage({
                         />
                       </div>
                     </div>
+                    <p className="text-xs text-zinc-400">
+                      {dict.settings.portsHint}
+                      {backendStatus.running &&
+                        ` ${fill(dict.settings.portsRunning, {
+                          http: String(backendStatus.httpPort),
+                          tcp: String(backendStatus.tcpPort),
+                        })}`}
+                    </p>
                     <Button size="sm" onClick={() => void handleApplyPorts()}>
                       {dict.settings.applyPorts}
                     </Button>

@@ -20,8 +20,8 @@ use tokio::time::sleep;
 use uuid::Uuid;
 
 use crate::accounts::{
-    init_blank_account_slot_db, AccountProfile, AccountRepository, JsonAccountRepository,
-    ProfileBackendConfig, SaveSwitchStatus,
+    awaits_first_start, init_blank_account_slot_db, refuse_emptied, AccountProfile,
+    AccountRepository, JsonAccountRepository, ProfileBackendConfig, SaveSwitchStatus,
 };
 use crate::backend_updater::{
     adopt_backend_install, install_backend_release, installed_backend_is_intact,
@@ -44,6 +44,7 @@ use crate::layout::InstallLayout;
 use crate::localplay::{
     is_localplay_ready, is_workspace_localplay, python_command, LocalPlayPaths,
 };
+use crate::ports::{hold_session_ports, SessionPorts};
 use crate::self_updater::LauncherUpdateInfo;
 use crate::settings::{
     is_hard_blocklisted_path, validate_all_ports, validate_config, validate_path_string,
@@ -303,8 +304,8 @@ pub struct ManagedChildren {
     pub game_stop_tx: Option<watch::Sender<bool>>,
     pub sdk_log_stop_tx: Option<watch::Sender<bool>>,
     pub broker_session_token: Option<String>,
-    pub broker_port: Option<u16>,
-    pub dispatch_port: Option<u16>,
+    /// The ports the running server really uses. They differ from Settings when those were taken.
+    pub ports: Option<SessionPorts>,
     pub active_run_dir: Option<PathBuf>,
     pub last_launch_context: Option<LaunchAuthContext>,
     pub active_backend_session: Option<BackendSessionBinding>,
@@ -429,18 +430,6 @@ async fn http_loopback_request(
     tokio::time::timeout(io_timeout, fut).await.map_err(|_| {
         LauncherError::ProcessFailed(format!("HTTP {method} 127.0.0.1:{port}{path} timed out"))
     })?
-}
-
-fn ensure_port_free(port: u16, label: &str) -> Result<(), LauncherError> {
-    match std::net::TcpListener::bind(("127.0.0.1", port)) {
-        Ok(listener) => {
-            drop(listener);
-            Ok(())
-        }
-        Err(e) => Err(LauncherError::ProcessFailed(format!(
-            "Port 127.0.0.1:{port} ({label}) is already in use: {e}"
-        ))),
-    }
 }
 
 fn refresh_file_atomic_if_changed(src: &Path, dst: &Path) -> Result<bool, LauncherError> {
@@ -873,12 +862,16 @@ impl LauncherRuntime {
             Some(b) if running => (Some(b.profile_id.clone()), Some(b.auto_login)),
             _ => (None, None),
         };
+        let ports = children
+            .ports
+            .filter(|_| running)
+            .unwrap_or_else(|| SessionPorts::preferred(&cfg));
         BackendStatus {
             running,
             dry_run: cfg.dry_run_mode,
             pid: if running { real_pid } else { None },
-            http_port: cfg.http_port,
-            tcp_port: cfg.tcp_port,
+            http_port: ports.http,
+            tcp_port: ports.tcp,
             binary_path: cfg.active_backend().to_string(),
             last_launch_context: children.last_launch_context.clone(),
             active_profile_id,
@@ -895,7 +888,7 @@ impl LauncherRuntime {
                 "Cannot start backend while moving the game directory.".to_string(),
             ));
         }
-        let (cfg, profile, binding, lease_id) = {
+        let (mut cfg, profile, binding, lease_id) = {
             let _lifecycle = self.save_lifecycle_lock.lock().await;
             let cfg = self.config.lock().await.clone();
             let profile = self.resolve_active_profile(&cfg).await?;
@@ -935,9 +928,12 @@ impl LauncherRuntime {
             return Ok(self.backend_status().await);
         }
 
-        if let Err(err) = self.spawn_real_backend(&cfg, &profile, sink.clone()).await {
-            self.release_save_lease(lease_id).await;
-            return Err(err);
+        match self.spawn_real_backend(&cfg, &profile, sink.clone()).await {
+            Ok(ports) => ports.apply_to(&mut cfg),
+            Err(err) => {
+                self.release_save_lease(lease_id).await;
+                return Err(err);
+            }
         }
         {
             let mut children = self.children.lock().await;
@@ -1022,10 +1018,9 @@ impl LauncherRuntime {
             children.backend_dry_run_active = false;
             let backend = children.backend_child.take();
             let dispatch = children.dispatch_child.take();
-            let port = children.broker_port.take();
+            let port = children.ports.take().map(|ports| ports.broker);
             let tok = children.broker_session_token.take();
             let sdk_stop = children.sdk_log_stop_tx.take();
-            children.dispatch_port = None;
             let prior_binding = children.active_backend_session.take();
 
             // L05: Keep save leases marked Stopping until child processes have ACTUALLY exited.
@@ -1174,7 +1169,7 @@ impl LauncherRuntime {
         cfg: &LauncherConfig,
         active_profile: &AccountProfile,
         sink: Arc<dyn EventSink>,
-    ) -> Result<(), LauncherError> {
+    ) -> Result<SessionPorts, LauncherError> {
         validate_config(cfg)?;
         let binary = Path::new(cfg.active_backend());
         if !binary.is_file() {
@@ -1212,9 +1207,12 @@ impl LauncherRuntime {
             }
         }
 
-        ensure_port_free(cfg.tcp_port, "TCP game")?;
-        ensure_port_free(cfg.http_port, "HTTP dispatch")?;
-        ensure_port_free(cfg.broker_port, "HTTP broker")?;
+        let held = hold_session_ports(SessionPorts::preferred(cfg))?;
+        for line in &held.moved {
+            self.emit_log_line(sink.as_ref(), LogLevel::Warn, "orchestrator", line.as_str())
+                .await;
+        }
+        let ports = held.ports;
 
         let stamp = Utc::now().format("%Y%m%d-%H%M%S-%3f").to_string();
         let short_id = &Uuid::new_v4().simple().to_string()[..8];
@@ -1274,6 +1272,9 @@ impl LauncherRuntime {
                 )));
             }
             if fs::metadata(&p).map(|m| m.len()).unwrap_or(0) == 0 {
+                if !awaits_first_start(active_profile) {
+                    refuse_emptied(&p)?;
+                }
                 let player_id = active_profile
                     .player_label
                     .unwrap_or_else(|| u32::try_from(active_profile.uid).unwrap_or(2_000_001));
@@ -1372,9 +1373,9 @@ impl LauncherRuntime {
             .arg("--player-label")
             .arg(player_label.to_string())
             .arg("--tcp-port")
-            .arg(cfg.tcp_port.to_string())
+            .arg(ports.tcp.to_string())
             .arg("--broker-port")
-            .arg(cfg.broker_port.to_string())
+            .arg(ports.broker.to_string())
             .arg("--log-file")
             .arg(&log_file)
             .arg("--shutdown-receipt")
@@ -1397,6 +1398,7 @@ impl LauncherRuntime {
             broker_cmd.arg("--manual-login");
         }
 
+        drop(held.server);
         let mut broker_child = broker_cmd.spawn().map_err(|e| {
             LauncherError::ProcessFailed(format!("Failed to start broker/lh-server: {e}"))
         })?;
@@ -1458,7 +1460,7 @@ impl LauncherRuntime {
         {
             let mut children = self.children.lock().await;
             children.backend_child = Some(broker_child);
-            children.broker_port = Some(cfg.broker_port);
+            children.ports = Some(ports);
             children.broker_session_token = Some(session_token);
             children.active_run_dir = Some(run_dir.clone());
         }
@@ -1501,9 +1503,9 @@ impl LauncherRuntime {
             .arg("--patch")
             .arg(DISPATCH_PATCH)
             .arg("--port")
-            .arg(cfg.http_port.to_string())
+            .arg(ports.http.to_string())
             .arg("--gateway-port")
-            .arg(cfg.tcp_port.to_string())
+            .arg(ports.tcp.to_string())
             .arg("--event-log")
             .arg(&dispatch_event_log)
             .arg("--photo-cdn-url")
@@ -1514,6 +1516,7 @@ impl LauncherRuntime {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
 
+        drop(held.dispatch);
         let mut dispatch_child = dispatch_cmd.spawn().map_err(|e| {
             LauncherError::ProcessFailed(format!("Failed to start observe_dispatch: {e}"))
         })?;
@@ -1546,7 +1549,6 @@ impl LauncherRuntime {
         {
             let mut children = self.children.lock().await;
             children.dispatch_child = Some(dispatch_child);
-            children.dispatch_port = Some(cfg.http_port);
         }
 
         self.emit_log_line(
@@ -1555,14 +1557,14 @@ impl LauncherRuntime {
             "orchestrator",
             format!(
                 "[2/5] Started lh-server + broker (:{}) + dispatch (:{}) | tcp :{} | run={}",
-                cfg.broker_port,
-                cfg.http_port,
-                cfg.tcp_port,
+                ports.broker,
+                ports.http,
+                ports.tcp,
                 run_dir.display()
             ),
         )
         .await;
-        Ok(())
+        Ok(ports)
     }
 
     async fn wait_real_backend_ready(
@@ -2317,6 +2319,10 @@ impl LauncherRuntime {
                 }
                 let mut children = self.children.lock().await;
                 children.active_backend_session = Some(desired_binding);
+            }
+            // A server that was already running may have moved off the preferred ports.
+            if let Some(ports) = self.children.lock().await.ports {
+                ports.apply_to(&mut cfg);
             }
         }
         if step_delay_ms > 0 {
@@ -4615,6 +4621,165 @@ mod tests {
         );
     }
 
+    /// Two Launchers on one PC that want the same ports, with the real server and a stand-in game.
+    /// Needs `LH_TEST_BACKEND` (lh-server.exe), `LH_TEST_LOCALPLAY`, `LH_TEST_CATALOG` and
+    /// `LH_TEST_GAME_EXE`, a program that writes the broker port, the dispatch address and the
+    /// session it was given to `told.txt`, one per line, and stays open.
+    #[tokio::test]
+    #[ignore = "needs the real server; see the comment"]
+    async fn a_second_session_moves_to_free_ports_and_the_game_follows() {
+        let var = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
+        let wanted = [alloc_free_port(), alloc_free_port(), alloc_free_port()];
+        let open = |name: &'static str| {
+            let dir = TempDir::new().expect("tempdir");
+            let game = dir.path().join("Client");
+            make_fake_client(&game);
+            fs::copy(var("LH_TEST_GAME_EXE"), game.join("launcher.exe")).expect("stand-in game");
+            let mut cfg = LauncherConfig {
+                dry_run_mode: false,
+                auto_login: true,
+                backend_binary_path: var("LH_TEST_BACKEND"),
+                localplay_dir: var("LH_TEST_LOCALPLAY"),
+                catalog_dir: var("LH_TEST_CATALOG"),
+                game_dir: game.to_string_lossy().to_string(),
+                tcp_port: wanted[0],
+                http_port: wanted[1],
+                broker_port: wanted[2],
+                ..LauncherConfig::default()
+            };
+            let mut saves = ProfileBackendConfig::from_launcher_config(&cfg);
+            saves.saves_root = dir.path().join("Saves");
+            fs::create_dir_all(&saves.saves_root).expect("saves");
+            let mut repo =
+                JsonAccountRepository::open_with_backend(dir.path(), saves).expect("accounts");
+            let profile = repo
+                .create_profile(CreateProfileRequest {
+                    display_name: name.into(),
+                    avatar_id: "avatar-03".into(),
+                    save_mode: CreateSaveMode::NewSave,
+                })
+                .expect("new save");
+            cfg.active_profile_id = Some(profile.id.clone());
+            let store = ConfigStore::new(dir.path());
+            store.save(&cfg).expect("save config");
+            let runtime = LauncherRuntime::new(
+                LauncherStateMachine::new(LauncherState::Ready),
+                store,
+                cfg,
+                repo,
+            );
+            (dir, game, profile.sdk_uid.expect("uid"), runtime)
+        };
+        let ask = |port: u16, session: String, path: &'static str| async move {
+            http_loopback_request(port, "GET", path, Some(&session), Duration::from_secs(3))
+                .await
+                .expect("answer")
+        };
+        let sink = Arc::new(RecordingSink::new());
+
+        let (_dir_a, _, uid_a, first) = open("PortFirst");
+        first
+            .start_backend_manual(sink.clone())
+            .await
+            .expect("first server");
+        let ports_a = first.children.lock().await.ports.expect("ports");
+        assert_eq!([ports_a.tcp, ports_a.http, ports_a.broker], wanted);
+
+        // Started by hand first: Play then has to use the server that already moved.
+        let (_dir_b, game_b, uid_b, second) = open("PortSecond");
+        assert_ne!(uid_a, uid_b);
+        let status = second
+            .start_backend_manual(sink.clone())
+            .await
+            .expect("second server");
+        let ports_b = second.children.lock().await.ports.expect("ports");
+        assert_eq!(
+            (status.tcp_port, status.http_port),
+            (ports_b.tcp, ports_b.http)
+        );
+        for port in [ports_b.tcp, ports_b.http, ports_b.broker] {
+            assert!(!wanted.contains(&port), "{port} belongs to the first one");
+        }
+        let pid = status.pid;
+        second
+            .run_play_lifecycle(sink.clone(), 0)
+            .await
+            .expect("play on the second one");
+        assert_eq!(
+            second.backend_status().await.pid,
+            pid,
+            "no needless restart"
+        );
+
+        let told = game_b.join("told.txt");
+        for _ in 0..50 {
+            if told.is_file() {
+                break;
+            }
+            sleep(Duration::from_millis(100)).await;
+        }
+        sleep(Duration::from_millis(100)).await;
+        let told = fs::read_to_string(told).expect("the game started");
+        let told: Vec<_> = told.lines().collect();
+        assert_eq!(told[0], ports_b.broker.to_string());
+        assert_eq!(told[1], format!("http://127.0.0.1:{}", ports_b.http));
+        let (code, body) = ask(ports_b.broker, told[2].to_string(), "/login").await;
+        assert_eq!(code, 200);
+        assert!(body.contains(&uid_b) && !body.contains(&uid_a));
+        // The dispatch sends the game to the server of this session.
+        let (_, health) = ask(ports_b.http, String::new(), "/health").await;
+        let health: serde_json::Value = serde_json::from_str(&health).expect("health");
+        let form = format!(
+            "version={}&accountType=30114&os=5&lastloginsdkuid=",
+            health["program_version"].as_str().expect("version")
+        );
+        let mut stream = TcpStream::connect(("127.0.0.1", ports_b.http))
+            .await
+            .expect("dispatch");
+        let request = format!(
+            "POST /dispatch/region_info HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
+             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{form}",
+            form.len()
+        );
+        tokio::io::AsyncWriteExt::write_all(&mut stream, request.as_bytes())
+            .await
+            .expect("ask");
+        let mut answer = String::new();
+        tokio::io::AsyncReadExt::read_to_string(&mut stream, &mut answer)
+            .await
+            .expect("answer");
+        let body = answer.split_once("\r\n\r\n").expect("body").1;
+        let region: serde_json::Value = serde_json::from_str(body).expect("region_info");
+        assert_eq!(region["gate_tcp_port"], ports_b.tcp);
+
+        second
+            .stop_game_session(sink.clone())
+            .await
+            .expect("stop the second game");
+        second
+            .stop_backend_manual(sink.clone())
+            .await
+            .expect("stop the second server");
+        // The first one never noticed.
+        let token = first.children.lock().await.broker_session_token.clone();
+        let (code, body) = ask(ports_a.broker, token.expect("session"), "/login").await;
+        assert_eq!(code, 200);
+        assert!(body.contains(&uid_a));
+        first
+            .stop_backend_manual(sink.clone())
+            .await
+            .expect("stop the first server");
+
+        // With the PC free again, the preferred ports come back.
+        second
+            .start_backend_manual(sink.clone())
+            .await
+            .expect("start again");
+        let again = second.children.lock().await.ports.expect("ports");
+        assert_eq!([again.tcp, again.http, again.broker], wanted);
+        second.stop_backend_manual(sink).await.expect("stop");
+    }
+
     fn make_fake_client(dir: &Path) {
         let plugins = dir.join("launcher_Data").join("Plugins").join("x86_64");
         fs::create_dir_all(&plugins).expect("create plugins dir");
@@ -4947,7 +5112,10 @@ mod tests {
         {
             let mut children = runtime.children.lock().await;
             children.backend_child = Some(child);
-            children.broker_port = Some(port);
+            children.ports = Some(SessionPorts {
+                broker: port,
+                ..SessionPorts::preferred(&cfg)
+            });
             children.broker_session_token = Some("tok".into());
             children.active_backend_session =
                 Some(BackendSessionBinding::from_inputs(&cfg, &p_a, true));
